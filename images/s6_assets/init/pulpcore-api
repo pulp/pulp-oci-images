@@ -3,7 +3,7 @@ if [ "${PULP_GUNICORN_RELOAD}" = "true" ]; then
   PULP_GUNICORN_RELOAD_STRING="--reload"
 fi
 
-if which pulpcore-api
+if command -v pulpcore-api >/dev/null
 then
   PULP_API_ENTRYPOINT=("pulpcore-api")
 else
@@ -12,19 +12,35 @@ fi
 
 # Process recycling only supported for pulpcore >= 3.41.0
 # due to https://github.com/pulp/pulpcore/issues/4679
-if python3 -c \
-  'import importlib.metadata; \
-   from packaging.version import Version; \
-   exit(\
-    int(\
-      not(\
-        Version(\
-          importlib.metadata.version("pulpcore")\
-        ) >= \
-        Version("3.41.0")\
+_supports_recycling() {
+  local dist_info ver major minor
+  for dist_info in /usr/local/lib/python*/site-packages/pulpcore-*.dist-info /usr/lib/python*/site-packages/pulpcore-*.dist-info; do
+    if [ -d "$dist_info" ]; then
+      ver="${dist_info##*pulpcore-}"
+      ver="${ver%.dist-info}"
+      IFS=. read -r major minor _ <<< "$ver"
+      if [[ "$major" =~ ^[0-9]+$ && "$minor" =~ ^[0-9]+$ ]]; then
+        (( major > 3 || (major == 3 && minor >= 41) ))
+        return
+      fi
+    fi
+  done
+  python3 -c \
+    'import importlib.metadata; \
+     from packaging.version import Version; \
+     exit(\
+      int(\
+        not(\
+          Version(\
+            importlib.metadata.version("pulpcore")\
+          ) >= \
+          Version("3.41.0")\
+        )\
       )\
-    )\
-  )'
+    )'
+}
+
+if _supports_recycling
 then
   PULP_GUNICORN_PROCESS_RECYCLING_STRING="--max-requests ${PULP_API_WORKERS_MAX_REQUESTS} --max-requests-jitter ${PULP_API_WORKERS_MAX_REQUESTS_JITTER}"
 fi
