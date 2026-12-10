@@ -1,9 +1,9 @@
 #!/usr/bin/execlineb -S0
 s6-setuidgid pulp
+with-contenv
 foreground {
   /database/assets/wait_on_database_migrations.sh
 }
-with-contenv
 importas PULP_STATIC_ROOT PULP_STATIC_ROOT
 export DJANGO_SETTINGS_MODULE pulpcore.app.settings
 importas DJANGO_SETTINGS_MODULE DJANGO_SETTINGS_MODULE
