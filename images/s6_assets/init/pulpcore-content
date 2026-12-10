@@ -13,31 +13,10 @@ fi
 # Process recycling only supported for pulpcore >= 3.41.0
 # due to https://github.com/pulp/pulpcore/issues/4679
 _supports_recycling() {
-  local dist_info ver major minor
-  for dist_info in /usr/local/lib/python*/site-packages/pulpcore-*.dist-info /usr/lib/python*/site-packages/pulpcore-*.dist-info; do
-    if [ -d "$dist_info" ]; then
-      ver="${dist_info##*pulpcore-}"
-      ver="${ver%.dist-info}"
-      IFS=. read -r major minor _ <<< "$ver"
-      if [[ "$major" =~ ^[0-9]+$ && "$minor" =~ ^[0-9]+$ ]]; then
-        (( major > 3 || (major == 3 && minor >= 41) ))
-        return
-      fi
-    fi
-  done
-  python3 -c \
-    'import importlib.metadata; \
-     from packaging.version import Version; \
-     exit(\
-      int(\
-        not(\
-          Version(\
-            importlib.metadata.version("pulpcore")\
-          ) >= \
-          Version("3.41.0")\
-        )\
-      )\
-    )'
+  local ver major minor
+  ver="$(uv pip show pulpcore 2>/dev/null | sed -n 's/^Version: //p')"
+  IFS=. read -r major minor _ <<< "$ver"
+  [[ "$major" =~ ^[0-9]+$ && "$minor" =~ ^[0-9]+$ ]] && (( 10#$major > 3 || (10#$major == 3 && 10#$minor >= 41) ))
 }
 
 if _supports_recycling
