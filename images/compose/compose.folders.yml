@@ -61,6 +61,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migration_service:
+        condition: service_completed_successfully
     environment:
       PULP_DEFAULT_ADMIN_PASSWORD: password
     volumes:

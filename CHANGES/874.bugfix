@@ -1,0 +1,1 @@
+Reduced CPU usage while containers wait for database migrations, added the missing `migration_service` dependency to `set_init_password_service` in Compose files, and fixed unbound-variable handling in `set_init_password.sh`.
