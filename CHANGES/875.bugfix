@@ -1,0 +1,1 @@
+Loaded the container environment (`with-contenv`) before running `wait_on_database_migrations.sh` in the `pulpcore-api` and `pulpcore-content` s6 service run scripts so `PULP_SETTINGS` (e.g. `ENABLED_PLUGINS`) is respected.
