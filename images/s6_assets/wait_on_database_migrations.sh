@@ -1,29 +1,18 @@
 #!/bin/bash
 
-database_migrated=false
-
 FILE=/database/migrated
 if test -f "$FILE"; then
     echo "Already migrated!"
     exit 0
 fi
 
-echo "Checking for database migrations"
-while [ $database_migrated = false ]; do
-  PULP_CONTENT_ORIGIN=localhost /usr/local/bin/pulpcore-manager showmigrations | grep '\[ \]'
-  if [ $? -gt 0 ]; then
-    echo "Database migrated!"
-    touch $FILE
-    database_migrated=true
+PULP_CONTENT_ORIGIN="${PULP_CONTENT_ORIGIN:-localhost}" /usr/bin/wait_on_database_migrations.py
+exit_code=$?
+if [ $exit_code -eq 0 ]; then
+    touch "$FILE"
     cat /database/status
-  else
-    sleep 5
-  fi
-done
-
-if [ $database_migrated = false ]; then
-  echo "Database not migrated in time, exiting"
-  exit 1
+    exit 0
 else
-  exit 0
+    echo "Database not migrated in time, exiting"
+    exit "$exit_code"
 fi
