@@ -18,11 +18,10 @@ if [ ! -d "/var/run/postgresql" ]; then
   chown postgres:postgres /var/run/postgresql
 fi
 
-PG_ISREADY=1
-while [ "$PG_ISREADY" != "0"  ]; do
-  sleep 1
-  pg_isready --quiet
-  PG_ISREADY=$?
+rm -f /database/migrated /database/status /database/superuser_created
+
+while ! pg_isready --quiet; do
+  sleep 0.1
 done
 
 DB_EXISTS_FILE=/tmp/db_exists
@@ -38,15 +37,41 @@ else
 fi
 
 export DJANGO_SETTINGS_MODULE=pulpcore.app.settings
-export PULP_CONTENT_ORIGIN=localhost
+export PULP_CONTENT_ORIGIN="${PULP_CONTENT_ORIGIN:-localhost}"
 export PULP_SETTINGS=/etc/pulp/settings.py
 echo -e "${PREFIX} ${GREEN}running Pulp migrations${ENDCOLOR}"
-su -m pulp -c "/usr/local/bin/pulpcore-manager migrate"
-if [ -n "$PULP_DEFAULT_ADMIN_PASSWORD" ]; then
-  PASSWORD_SET=$(su -m pulp -c '/usr/local/bin/pulpcore-manager shell -c "from django.contrib.auth import get_user_model; print(get_user_model().objects.filter(username=\"admin\").exists())"')
-  if [ "$PASSWORD_SET" = "False" ]; then
-    echo -e "${PREFIX} ${GREEN}Setting Pulp admin password${ENDCOLOR}"
-    su -m pulp -c "/usr/local/bin/pulpcore-manager reset-admin-password --password ${PULP_DEFAULT_ADMIN_PASSWORD}"
-  fi
-fi
+su -m pulp -c 'python3 - <<'\''PY'\''
+import os
+import django
+from django.core.management import call_command
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "pulpcore.app.settings")
+django.setup()
+call_command("migrate")
+
+default_pw = os.environ.get("PULP_DEFAULT_ADMIN_PASSWORD")
+if default_pw:
+    from django.contrib.auth import get_user_model
+    if not get_user_model().objects.filter(username="admin").exists():
+        print("Setting Pulp admin password", flush=True)
+        call_command("reset-admin-password", password=default_pw)
+
+su_user = os.environ.get("DJANGO_SUPERUSER_USERNAME")
+su_pw = os.environ.get("DJANGO_SUPERUSER_PASSWORD")
+if su_user and su_pw:
+    from django.contrib.auth import get_user_model
+    User = get_user_model()
+    if not User.objects.filter(username=su_user).exists():
+        User.objects.create_superuser(
+            username=su_user,
+            email=os.environ.get("DJANGO_SUPERUSER_EMAIL", "admin@example.com"),
+            password=su_pw,
+        )
+        print("Superuser created successfully.", flush=True)
+    with open("/database/superuser_created", "w") as f:
+        f.write(su_user + "\n")
+PY' || { echo -e "${PREFIX} ${RED}Pulp migrations failed${ENDCOLOR}"; exit 1; }
+
+touch /database/migrated
+chown pulp:pulp /database/migrated
 echo -e "ready" > /database/status
