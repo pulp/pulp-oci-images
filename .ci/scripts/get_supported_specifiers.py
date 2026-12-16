@@ -29,6 +29,7 @@ PACKAGES = [
     "pulp-npm",
     "pulp-python",
     "pulp-rpm",
+    "pulp-rust",
 ]
 
 def pip_to_repo(pip_name):

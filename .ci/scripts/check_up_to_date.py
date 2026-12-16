@@ -15,6 +15,7 @@ PACKAGES = [
     "pulp-npm",
     "pulp-python",
     "pulp-rpm",
+    "pulp-rust",
 ]
 
 INDEX = "https://pypi.org"
