@@ -13,7 +13,7 @@ export C035="\e[35m"
 export C036="\e[36m"
 export C037="\e[37m"
 
-PGVERSION=$(postgres --version | egrep -o "1[0-9]" | head -n1)
+PGVERSION=$(postgres --version | grep -Eo "1[0-9]" | head -n1)
 PGHOME="/var/lib/pgsql"
 PGDATA="${PGHOME}/data"
 PGDATA_NEW="${PGHOME}/data_new"
@@ -92,15 +92,27 @@ EOF
       su postgres -c "pg_ctl stop -D ${PGDATA}"
     fi
   fi
+elif [ -d "/var/lib/pgsql-template/base" -a -f "/var/lib/pgsql-template/PG_VERSION" ] && [ "$(cat /var/lib/pgsql-template/PG_VERSION)" = "${PGVERSION}" ]; then
+  echo -e "${PREFIX} ${GREEN}Copying pre-initialized PostgreSQL cluster template to ${PGDATA}${ENDCOLOR}"
+  mkdir -p "${PGDATA}"
+  cp -a /var/lib/pgsql-template/. "${PGDATA}/"
+  if [ -d /etc/postgresql ]; then
+    echo -e "${PREFIX} ${GREEN}cp -a /etc/postgresql/. ${PGDATA}/ ${ENDCOLOR}"
+    cp -a /etc/postgresql/. "${PGDATA}/"
+  fi
+  chown -R postgres:postgres "${PGDATA}"
+  chmod 700 "${PGDATA}"
 else
-  echo -e "${PREFIX} ${GREEN}initdb -E UTF8 --locale=C.UTF-8 --pgdata ${PGDATA}${ENDCOLOR}"
-  su postgres -c "initdb -E UTF8 --locale=C.UTF-8 --pgdata=${PGDATA}"
+  echo -e "${PREFIX} ${GREEN}initdb -E UTF8 --locale=C.UTF-8 ${POSTGRES_INITDB_ARGS:-} --pgdata ${PGDATA}${ENDCOLOR}"
+  su postgres -c "initdb -E UTF8 --locale=C.UTF-8 ${POSTGRES_INITDB_ARGS:-} --pgdata=${PGDATA}"
   STATUS=$?
   if [ $STATUS -ne 0 ]; then
     echo -e "${PREFIX} ${RED} failed to initialize the database${ENDCOLOR}"
   fi
   if [ -d /etc/postgresql ]; then
     echo -e "${PREFIX} ${GREEN}cp -a /etc/postgresql/. ${PGDATA}/ ${ENDCOLOR}"
-    cp -a /etc/postgresql/. ${PGDATA}/
+    cp -a /etc/postgresql/. "${PGDATA}/"
+    chown -R postgres:postgres "${PGDATA}"
+    chmod 700 "${PGDATA}"
   fi
 fi

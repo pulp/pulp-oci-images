@@ -1,0 +1,1 @@
+Optimize container startup by pre-compiling Python bytecode in base images, skipping redundant CA trust rebuilds and migration checks, avoiding full Django app initialization in nginx templating, combining migrations and admin/superuser setup into a single process, and supporting pre-initialized PostgreSQL cluster templates.

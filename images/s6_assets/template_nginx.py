@@ -1,7 +1,6 @@
 import argparse
 import json
 import os
-import django
 from django.core.exceptions import AppRegistryNotReady, ImproperlyConfigured
 try:
     from pulpcore.app.netutil import has_ipv6
@@ -31,14 +30,12 @@ if __name__ == "__main__":
     }
 
     try:
-        django.setup()
         from django.conf import settings
-    except (AppRegistryNotReady, ImproperlyConfigured):
-        print("Failed to find settings for nginx template, using defaults")
-    else:
         values["api_root"] = settings.API_ROOT
         values["content_path"] = settings.CONTENT_PATH_PREFIX
         values["domain_enabled"] = getattr(settings, "DOMAIN_ENABLED", False)
+    except (AppRegistryNotReady, ImproperlyConfigured, ImportError):
+        print("Failed to find settings for nginx template, using defaults")
 
     if values["ui"]:
         static = os.getenv("PULP_STATIC_ROOT", "/var/lib/operator/static/")
